@@ -441,7 +441,7 @@
   V.audit = function () {
     const p = persona();
     const filter = (RW.uiState.tabs && RW.uiState.tabs.audit) || 'all';
-    const tags = [['all', 'All'], ['money', 'Money'], ['maintenance', 'Maintenance'], ['notices', 'Notices & leases'], ['integration', 'Integrations'], ['access', 'Approvals & access'], ['general', 'General']];
+    const tags = [['all', 'All'], ['money', 'Money'], ['maintenance', 'Maintenance'], ['notices', 'Notices & leases'], ['integration', 'Integrations'], ['access', 'Approvals & access'], ['onboarding', 'Onboarding'], ['general', 'General']];
     const events = S().audit.filter(function (a) { return filter === 'all' || a.tag === filter; });
     const counts = {}; tags.forEach(function (t) { counts[t[0]] = t[0] === 'all' ? S().audit.length : S().audit.filter(function (a) { return a.tag === t[0]; }).length; });
     return ui.pageHead({ eyebrow: p.label, title: 'Audit trail', sub: 'Every important action becomes a visible event: who did what, when, to which record and why. Newest first.', actions: '<button type="button" class="btn" data-action="export-audit">' + RW.icon('download', 15) + 'Export CSV</button>' }) +
@@ -451,7 +451,7 @@
       '<div class="table-wrap flush" style="border-radius:0 0 12px 12px;border-bottom:0"><table class="tbl" id="auditTable"><thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Detail</th><th>Entity</th></tr></thead><tbody>' +
       events.map(function (a, i) {
         return '<tr data-search="' + e((a.actor + ' ' + a.role + ' ' + a.action + ' ' + a.detail + ' ' + a.entity + ' ' + a.tag).toLowerCase()) + '"><td class="nowrap"><span class="cell-main mono" style="font-size:11.5px">' + fmt.dateTime(a.ts) + '</span><span class="cell-sub">' + e(a.id) + '</span></td>' +
-          '<td><span class="cell-main">' + e(a.actor) + '</span><span class="cell-sub">' + e(a.role) + '</span></td><td><span class="cell-main">' + e(a.action) + '</span><span class="cell-sub">' + ui.chip(a.tag === 'money' ? 'paid' : a.tag === 'maintenance' ? 'pending' : a.tag === 'integration' ? 'synced' : 'neutral', a.tag) + '</span></td>' +
+          '<td><span class="cell-main">' + e(a.actor) + '</span><span class="cell-sub">' + e(a.role) + '</span></td><td><span class="cell-main">' + e(a.action) + '</span><span class="cell-sub">' + ui.chip(a.tag === 'money' ? 'paid' : a.tag === 'maintenance' ? 'pending' : a.tag === 'integration' ? 'synced' : a.tag === 'onboarding' ? 'review' : 'neutral', a.tag) + '</span></td>' +
           '<td style="max-width:420px">' + e(a.detail) + '</td><td><span class="ref-code">' + e(a.entity) + '</span></td></tr>';
       }).join('') + '</tbody></table>' + (events.length ? '' : ui.empty('shield', 'No events match', 'Try another tag or clear the search.')) + '</div></div>';
   };

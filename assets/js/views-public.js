@@ -6,7 +6,7 @@
   const ROLE_PEOPLE = {
     tenant: 'Amina Wanjiku · Unit B-204', landlord: 'David Mwangi · 22 units', manager: 'Ruth Njeri · Mwangaza Property Services',
     owned: 'Brian Otieno · Westlands Court', caretaker: 'Peter Kamau · Kilimani & Ruiru', accountant: 'Grace Atieno · Finance',
-    estate: 'Esther Wambui · Mwangaza Court Estate', market: 'Private platform role · aggregated only'
+    estate: 'Esther Wambui · Mwangaza Court Estate', onboarding: 'Acacia Court · new client setup', market: 'Private platform role · aggregated only'
   };
 
   function logoSvg() {
@@ -68,7 +68,7 @@
       '<h1>One reliable record for <em>every unit</em>, every payment, every repair and every decision.</h1>' +
       '<p class="hero-lede">RentWyse connects the operational record to the financial record. Issue invoices, reconcile M-Pesa, Paybill, bank and uploaded statements, produce owner-ready statements and see what needs attention — without taking custody of landlord or estate funds.</p>' +
       '<div class="hero-cta"><button type="button" class="btn gold lg" data-action="scroll-to" data-target="roles">Explore the demo ' + RW.icon('right', 17) + '</button><a class="btn ghost lg" href="#/pricing">See pricing ' + RW.icon('calc', 17) + '</a></div>' +
-      '<div class="hero-trust"><span>' + RW.icon('check', 14) + '8 role-based experiences</span><span>' + RW.icon('check', 14) + 'M-Pesa & bank reconciliation</span><span>' + RW.icon('check', 14) + 'eTIMS &amp; Zoho Books boundaries</span><span>' + RW.icon('check', 14) + 'No backend · works offline</span></div></div>' +
+      '<div class="hero-trust"><span>' + RW.icon('check', 14) + '9 role-based experiences</span><span>' + RW.icon('check', 14) + 'Excel onboarding &amp; invitations</span><span>' + RW.icon('check', 14) + 'M-Pesa & bank reconciliation</span><span>' + RW.icon('check', 14) + 'No backend · works offline</span></div></div>' +
       '<div class="hero-visual"><div class="ledger-preview" role="img" aria-label="Illustrative unit ledger showing an invoice, a matched M-Pesa payment and a receipt">' +
       '<div class="lp-head"><div><span class="tag">Unit ledger · March 2026</span><h3>Kilimani Heights · B-204</h3><span class="small muted">Amina Wanjiku · 2-bedroom</span></div><div class="lp-amount">KES 58,200<small>invoice INV-2026-0304</small></div></div>' +
       '<div class="lp-flow">' +
@@ -78,7 +78,7 @@
       '</div><div class="lp-foot"><span>' + RW.icon('shield', 14) + ' Every step carries an audit event</span><span class="label" style="margin:0">Cleared unit ledger</span></div></div>' +
       '<div class="floating-badge">' + RW.icon('shield', 20) + '<span>Automation handles the obvious. The accountant keeps the fallback.</span></div></div>' +
       '</div>' +
-      '<div class="metric-strip"><div><b>94.6%</b><span>Collection rate in the landlord demo portfolio</span></div><div><b>9 → 1</b><span>Roles, ledgers and statements on one unit record</span></div><div><b>72% → 100%</b><span>Reconciliation progress in the accountant workflow</span></div><div><b>0</b><span>Landlord or estate funds held by RentWyse</span></div></div>' +
+      '<div class="metric-strip"><div><b>94.6%</b><span>Collection rate in the landlord demo portfolio</span></div><div><b>9 → 1</b><span>Role-based journeys on one reliable unit record</span></div><div><b>72% → 100%</b><span>Reconciliation progress in the accountant workflow</span></div><div><b>0</b><span>Landlord or estate funds held by RentWyse</span></div></div>' +
       '</div></section>';
   }
 
@@ -96,9 +96,9 @@
 
   function rolesSection(dark) {
     return '<section class="section roles-section" id="roles"><div class="container">' +
-      '<div class="section-head"><div class="eyebrow">Choose a role. See the work.</div><h2>Every person sees only the work and data appropriate to their role.</h2><p>Pick a persona to enter the live demo. Each tile opens that role’s default view with synthetic data. You can switch roles at any time from the demo header — your completed changes stay in place.</p></div>' +
+      '<div class="section-head"><div class="eyebrow">Choose a role. See the work.</div><h2>Every person sees only the work and data appropriate to their role.</h2><p>Pick a persona to enter the live demo. Each tile opens that role’s default view with synthetic data — including a full new-client onboarding workspace with Excel import, invitations and simulated email-code or Google login. Switch roles at any time from the demo header; your completed changes stay in place.</p></div>' +
       '<div class="roles-grid">' + roleTiles() + '</div>' +
-      '<div class="roles-note"><span>' + RW.icon('shield', 15) + 'Demo data only</span><span>' + RW.icon('refresh', 15) + 'Reset demo from the user menu</span><span>' + RW.icon('lock', 15) + 'Platform market view is private and never shown inside customer roles</span></div>' +
+      '<div class="roles-note"><span>' + RW.icon('shield', 15) + 'Demo data only</span><span>' + RW.icon('mail', 15) + 'Email-code or Google sign-in is simulated in the onboarding inbox</span><span>' + RW.icon('refresh', 15) + 'Reset demo from the user menu</span><span>' + RW.icon('lock', 15) + 'Platform market view is private and never shown inside customer roles</span></div>' +
       '</div></section>';
   }
 
@@ -162,7 +162,7 @@
   }
 
   function rolesPage() {
-    return render('roles', '<section class="subhero"><div class="container"><div class="breadcrumbs"><a href="#/">Home</a><span>/</span><span>Choose a role</span></div><div class="eyebrow">Role chooser</div><h1>Whose job are we making easier today?</h1><p>Eight perspectives on the same synthetic portfolio. Each demo completes real workflows — a payment, a lease signature, a meter alert, a reconciliation, an owner statement or a committee approval — and saves your progress in this browser.</p><div class="hero-trust"><span>' + RW.icon('shield', 14) + 'Synthetic data only</span><span>' + RW.icon('refresh', 14) + 'Reset any time from the user menu</span><span>' + RW.icon('lock', 14) + 'Market view stays private</span></div></div></section>' +
+    return render('roles', '<section class="subhero"><div class="container"><div class="breadcrumbs"><a href="#/">Home</a><span>/</span><span>Choose a role</span></div><div class="eyebrow">Role chooser</div><h1>Whose job are we making easier today?</h1><p>Nine perspectives on one synthetic platform. Eight roles complete real workflows across the Mwangaza portfolio — a payment, a lease signature, a meter alert, a reconciliation, an owner statement or a committee approval — and the new-client onboarding workspace takes Acacia Court from an Excel tenant register to a live workspace with invitations and simulated sign-in.</p><div class="hero-trust"><span>' + RW.icon('shield', 14) + 'Synthetic data only</span><span>' + RW.icon('refresh', 14) + 'Reset any time from the user menu</span><span>' + RW.icon('lock', 14) + 'Market view stays private</span></div></div></section>' +
       '<section class="section roles-section" style="padding-top:54px"><div class="container"><div class="roles-grid">' + roleTiles() + '</div><div class="roles-note"><span>' + RW.icon('info', 15) + 'Your current property context is preserved when you switch roles where the new role has access to it.</span></div></div></section>');
   }
 

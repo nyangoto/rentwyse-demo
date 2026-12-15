@@ -68,6 +68,15 @@
       ],
       mobile: ['estate-home', 'estate-budget', 'estate-approvals', 'estate-service'], quick: { label: 'Submit cost for approval', action: 'go', target: 'estate-budget', icon: 'plus' }
     },
+    onboarding: {
+      id: 'onboarding', label: 'New client onboarding', name: 'Acacia Court setup', initials: 'AC', org: 'Acacia Court Apartments · new client', icon: 'sparkle', landing: 'setup', defaultProp: null,
+      job: 'Import tenants, verify payment routes, invite users and go live.', ctxLabel: 'Onboarding workspace', ctxText: 'New client setup · Acacia Court Apartments',
+      nav: [
+        { id: 'setup', label: 'Setup wizard', icon: 'sparkle' }, { id: 'invites', label: 'Invitations', icon: 'send', badge: 'onbInvites' },
+        { id: 'inbox', label: 'Inbox & login', icon: 'mail', badge: 'onbInbox' }, { id: 'golive', label: 'Go-live checklist', icon: 'flag', badge: 'onbGolive' }
+      ],
+      mobile: ['setup', 'invites', 'inbox', 'golive'], quick: { label: 'Continue setup', action: 'onboarding-continue', icon: 'right' }
+    },
     market: {
       id: 'market', label: 'Platform market view', name: 'Platform insights', initials: 'PI', org: 'Aggregated market intelligence · Private', icon: 'chart', landing: 'market', defaultProp: null, isPrivate: true,
       job: 'View carefully aggregated market intelligence.', ctxLabel: 'Private platform role', ctxText: 'Aggregated market insight · Never shown in customer roles',
@@ -85,11 +94,12 @@
     settings: 'Settings & audit', 'owned-home': 'Owned portfolio', 'owned-report': 'Internal monthly operating report', 'caretaker-home': 'Today’s tasks', meter: 'Meter reading',
     'caretaker-repairs': 'Repairs', sensors: 'Alerts & sensors', 'caretaker-sync': 'Sync & offline', recon: 'Reconciliation workspace', upload: 'Upload bank statement',
     zoho: 'Zoho Books', etims: 'eTIMS queue', audit: 'Audit trail', 'estate-home': 'Estate dashboard', 'estate-budget': 'Budget & funds', 'estate-approvals': 'Committee approvals',
-    'estate-service': 'Service, levies & notices', market: 'Market insights', 'market-privacy': 'Privacy guardrails'
+    'estate-service': 'Service, levies & notices', market: 'Market insights', 'market-privacy': 'Privacy guardrails',
+    setup: 'Setup wizard', invites: 'Invitations', inbox: 'Inbox & login', golive: 'Go-live checklist'
   };
 
   window.RW = window.RW || {};
   RW.personas = personas;
-  RW.personaList = ['tenant', 'landlord', 'manager', 'owned', 'caretaker', 'accountant', 'estate', 'market'];
+  RW.personaList = ['tenant', 'landlord', 'manager', 'owned', 'caretaker', 'accountant', 'estate', 'onboarding', 'market'];
   RW.screenTitles = screenTitles;
 })();

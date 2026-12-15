@@ -66,7 +66,9 @@
     arrowdown: '<path d="M12 5v14M6 13l6 6 6-6"/>',
     arrowup: '<path d="M12 19V5M6 11l6-6 6 6"/>',
     sparkle: '<path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
-    play: '<path d="m7 4 13 8-13 8z"/>'
+    play: '<path d="m7 4 13 8-13 8z"/>',
+    printer: '<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>',
+    inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z"/>'
   };
   window.RW = window.RW || {};
   RW.icon = function (name, size, cls) {

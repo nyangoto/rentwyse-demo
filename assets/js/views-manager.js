@@ -13,6 +13,16 @@
     if (owner) props = props.filter(function (p) { return p.ownerId === owner; });
     return props;
   }
+  function onboardingCardHtml() {
+    if (!RW.onb) return '';
+    const ob = S().onboarding; const pct = Rw_onbPct(ob); const live = !!(ob && ob.goLive && ob.goLive.live); const c = RW.onb.inviteCounts(ob); const r = RW.onb.readiness(ob);
+    return '<div class="card card-pad gold-top"><div class="card-head"><div><span class="eyebrow dark" style="margin-bottom:3px">New client setup &amp; launch</span><h3 style="font-size:18px;margin-bottom:5px">' + e((ob && ob.org && ob.org.legalName) || 'Acacia Court Apartments') + '</h3><p class="sub">' + (live ? 'Live with ' + ob.units.length + ' units and ' + ob.tenants.length + ' tenancies.' : 'Import tenants, verify the payment route, invite users and go live.') + '</p></div>' + (live ? ui.chip('paid', 'Live') : ui.chip('review', pct + '% set up')) + '</div>' +
+      (!live ? '<div class="progress gold" style="margin-bottom:8px"><span style="width:' + pct + '%"></span></div>' : '') +
+      '<div class="metric-inline" style="margin-bottom:12px"><div><b>' + (ob ? ob.units.length : 0) + '</b><span>units</span></div><div><b>' + (ob ? ob.tenants.length : 0) + '</b><span>tenancies committed</span></div><div><b>' + (c.sent || 0) + '</b><span>invitations sent</span></div><div><b>' + r.done + '/' + r.total + '</b><span>go-live gates</span></div></div>' +
+      '<div class="btn-row"><button type="button" class="btn sm primary" data-action="enter-role" data-role="onboarding">' + RW.icon('sparkle', 14) + (live ? 'Open setup &amp; launch' : 'Open setup &amp; launch') + ' ' + RW.icon('right', 13) + '</button><button type="button" class="btn sm" data-action="go-golive-demo">' + RW.icon('flag', 14) + 'Go-live checklist</button></div>' +
+      '<p class="card-note">Separate synthetic client workspace — onboarding Acacia Court does not change Mwangaza’s seeded portfolio.</p></div>';
+  }
+  function Rw_onbPct(ob) { return RW.onb.setupPct(ob); }
   function collRate(ids) {
     const invs = S().invoices.filter(function (i) { return ids.indexOf(i.propertyId) !== -1 && i.status !== 'draft'; });
     const billed = invs.reduce(function (s, i) { return s + i.total; }, 0);
@@ -96,7 +106,7 @@
 
     return ui.pageHead({ eyebrow: 'Property manager · Mwangaza Property Services', title: 'Manager workspace', sub: 'Good morning, Ruth. Here is what needs doing across your client portfolio — with owner-ready records behind every action.', actions: actions }) +
       selectors + kpis +
-      '<div class="grid sidebar"><div>' + runbookHtml + '</div><div class="stack">' + propHealth + queueCard + '</div></div>';
+      '<div class="grid sidebar"><div>' + runbookHtml + '</div><div class="stack">' + propHealth + queueCard + onboardingCardHtml() + '</div></div>';
   };
 
   /* ====================================================================== */

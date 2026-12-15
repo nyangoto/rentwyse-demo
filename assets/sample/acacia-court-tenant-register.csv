@@ -1,0 +1,9 @@
+Property,House No,Tenant Name,Tenant Type,Email,Phone,Rent (KES),Deposit (KES),Lease Start,Lease End,Due Day,Opening Arrears (KES),Opening Credit (KES),Notes
+Acacia Court,A-01,Mercy Wanjiku,Individual,mercy.wanjiku@tenant.example,0712 000 101,38000,38000,01/04/2026,31/03/2027,5,0,0,
+Acacia Court,A-02,Brian Omondi,Individual,brian.omondi@tenant.example,+254 722 000 102,39000,39000,01/04/2026,31/03/2027,5,12000,0,Opening arrears agreed to be cleared by 30 April
+Acacia Court,A-03,Omondi Family Trust,Corporate,billing@omondifamily.example,0733 000 103,52000,52000,01/04/2026,31/03/2027,5,0,5000,Corporate lease; credit brought forward
+Acacia Court,B-01,Cynthia Achieng,Individual,,0712 000 101,40000,40000,01/04/2026,31/03/2027,5,0,0,No email on file — assisted activation
+Acacia Court,B-02,David Kiprop,Individual,david.kiprop@tenant.example,0700 000 105,54000,54000,31/02/2026,31/03/2027,5,0,0,Malformed lease start date in old export
+Acacia Court,B-03,Esther Nyambura,Individual,esther.nyambura@tenant.example,0700 000 106,55000,55000,01/04/2026,31/03/2027,5,0,0,
+Acacia Court,A-01,Mercy Wanjiku,Individual,mercy.wanjiku@tenant.example,0712 000 101,38000,38000,01/04/2026,31/03/2027,5,0,0,Duplicate line from old export
+Acacia Court,C-09,Unmatched Legacy Row,Individual,legacy@tenant.example,0700 000 108,42000,42000,01/04/2026,31/03/2027,5,0,0,Unit not in the property register

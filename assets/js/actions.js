@@ -1144,6 +1144,448 @@
   }
 
   /* ====================================================================== */
+  /* NEW CLIENT ONBOARDING — Acacia Court                                   */
+  /* ====================================================================== */
+  const ONBOARD_ACTOR = 'Acacia Court setup';
+  function OB() { return RW.onb.OB(); }
+  function onbAudit(action, detail, entity, tag) { store.log({ actor: ONBOARD_ACTOR, role: 'Onboarding workspace', action: action, detail: detail, entity: entity || 'ONB-ACACIA', tag: tag || 'onboarding' }); }
+  function onbGo(step) { OB().currentStep = step; store.save(); app().go('onboarding', 'setup'); }
+  function saveOnbRouteDraft(pid) {
+    const ob = OB(); const fo = RW.onb.ensureDraft(3); const d = (fo.routeDrafts || {})[pid]; const p = (ob.properties || []).find(function (x) { return x.id === pid; });
+    if (!d || !p) return { ok: false, error: 'Property not found in the onboarding register.' };
+    if (!d.paybill || String(d.paybill).trim().length < 4) return { ok: false, error: 'Enter the Paybill, Till or bank account number (at least 4 characters).' };
+    if (!d.accountOwner || String(d.accountOwner).trim().length < 2) return { ok: false, error: 'Enter the name of the account owner.' };
+    if (!d.settlement || String(d.settlement).trim().length < 3) return { ok: false, error: 'Enter the settlement destination label (e.g. Equity Bank •••• 4471 synthetic).' };
+    const prev = ob.money.routes[pid] || {};
+    const changed = prev.method !== d.method || prev.paybill !== d.paybill || prev.accountRef !== d.accountRef || prev.accountOwner !== d.accountOwner || prev.settlement !== d.settlement;
+    const next = { method: d.method || 'M-Pesa Paybill', paybill: String(d.paybill).trim(), accountRef: String(d.accountRef || '').trim(), accountOwner: String(d.accountOwner).trim(), settlement: String(d.settlement).trim(), status: changed ? 'unverified' : (prev.status || 'unverified'), verifiedAt: changed ? null : (prev.verifiedAt || null), verifiedBy: changed ? null : (prev.verifiedBy || null) };
+    ob.money.routes[pid] = next; fo.routeDrafts[pid] = RW.onb.clone(next);
+    if (changed) { RW.onb.resetSignoff(ob, false); fo.moneyError = null; }
+    return { ok: true, changed: changed, route: next, property: p };
+  }
+
+  H['onboarding-continue'] = function () {
+    if (ctx().persona !== 'onboarding') { app().enterRole('onboarding'); return; }
+    const ob = OB();
+    if (ob.goLive.live) { app().go('onboarding', 'golive'); return; }
+    const step = RW.onb.nextStep(ob); ob.currentStep = step; store.save(); app().go('onboarding', 'setup');
+  };
+  H['onboarding-step'] = function (el) { const n = Math.max(1, Math.min(7, Number(el.dataset.step) || 1)); OB().currentStep = n; store.save(); app().go('onboarding', 'setup'); };
+  H['onboarding-step-next'] = function () {
+    const ob = OB(); const cur = ob.currentStep || 1; const stp = RW.onb.steps(ob)[cur - 1];
+    if (!stp || !stp.done) { ui.toast('Complete this step before continuing.', 'warn'); return; }
+    if (cur >= 7) { app().go('onboarding', 'golive'); return; }
+    onbGo(cur + 1);
+  };
+
+  H['onboarding-save-org'] = function () {
+    const ob = OB(); const fo = RW.onb.ensureDraft(1); const d = fo.orgDraft || {};
+    const errs = [];
+    if (!d.legalName || d.legalName.trim().length < 2) errs.push('legal organisation name');
+    if (!d.billingContact || d.billingContact.trim().length < 2) errs.push('billing contact');
+    if (!RW.onb.emailOk(d.billingEmail)) errs.push('a valid billing email');
+    if (!d.phone || String(d.phone).replace(/\D/g, '').length < 7) errs.push('contact phone');
+    if (errs.length) { fo.orgError = 'Please check: ' + errs.join(', ') + '.'; app().render(); ui.toast('Some organisation details need attention.', 'error'); return; }
+    const now = store.nowIso();
+    Object.assign(ob.org, { legalName: d.legalName.trim(), type: d.type || 'Client rentals', billingContact: d.billingContact.trim(), billingEmail: d.billingEmail.trim(), phone: d.phone.trim(), kraPin: (d.kraPin || '').trim(), vatRegistered: !!d.vatRegistered, tenure: d.tenure || 'Annual', dataController: (d.dataController || d.legalName).trim(), saved: true, savedAt: now });
+    // If the default route account owner still carries the old org name, keep it in sync.
+    (ob.properties || []).forEach(function (p) { const r = ob.money.routes[p.id]; if (r && (!r.accountOwner || r.accountOwner === 'Acacia Court Apartments')) r.accountOwner = ob.org.legalName; });
+    fo.orgDraft = RW.onb.clone(ob.org); fo.orgError = null; RW.onb.resetSignoff(ob, false);
+    const plan = RW.onb.planFor(ob);
+    onbAudit('Organisation profile saved', ob.org.legalName + ' · ' + ob.org.type + ' · billing ' + ob.org.billingEmail + ' · KRA PIN ' + (ob.org.kraPin || 'not supplied') + ' (synthetic) · VAT registered: ' + (ob.org.vatRegistered ? 'yes' : 'no') + ' · tenure ' + ob.org.tenure + (plan ? ' · plan preview ' + plan.plan + ' for ' + plan.units + ' units' : ' · plan confirmed when units are loaded'));
+    ob.currentStep = 2; store.save(); app().go('onboarding', 'setup'); ui.toast('Organisation saved. Next: load the property register or add a property.', 'success');
+  };
+
+  H['onboarding-load-register'] = function () {
+    const ob = OB(); if (ob.import.committed) { ui.toast('Undo the tenant import first before replacing the register.', 'warn'); return; }
+    if (ob.properties.length) { ui.toast('A property already exists. Remove it first or add units manually.', 'info'); return; }
+    ob.properties = [{ id: 'acacia', name: 'Acacia Court', location: 'Langata, Nairobi', typeLabel: '1 & 2-bedroom apartments', ownerName: ob.org.billingContact || 'Samuel Kariuki', ownerEmail: 'samuel.kariuki@acacia.example', managerName: 'Rita Wambui', managerEmail: 'rita.wambui@acacia.example' }];
+    ob.units = RW.onb.SAMPLE_UNITS.map(function (u) { return { id: 'acacia-' + u.label, propertyId: 'acacia', label: u.label, type: u.type, rent: u.rent, serviceCharge: u.serviceCharge, deposit: u.rent, status: 'vacant', tenantName: null, email: null, phone: null, leaseStart: null, leaseEnd: null }; });
+    RW.onb.ensureRoutes(ob); RW.onb.resetSignoff(ob, true);
+    onbAudit('Synthetic property register loaded', 'Acacia Court · Langata, Nairobi · 6 units · rent roll KES 278,000/month · service charge KES 18,000/month · owner ' + ob.properties[0].ownerName, 'PROP-ACACIA');
+    store.save(); app().render(); ui.toast('Acacia Court register loaded — 1 property and 6 units.', 'success');
+  };
+  H['onboarding-add-property'] = function () {
+    const ob = OB(); const fo = RW.onb.ensureDraft(2); const d = fo.propertyDraft || {};
+    if (ob.import.committed) { ui.toast('Undo the tenant import first.', 'warn'); return; }
+    if (!d.name || d.name.trim().length < 2) { fo.stockError = 'Enter a property name (at least 2 characters).'; app().render(); return; }
+    if ((ob.properties || []).some(function (p) { return p.name.trim().toLowerCase() === d.name.trim().toLowerCase(); })) { fo.stockError = 'A property with that name already exists.'; app().render(); return; }
+    if (!d.location || d.location.trim().length < 2) { fo.stockError = 'Enter the property location.'; app().render(); return; }
+    if (!d.ownerName || d.ownerName.trim().length < 2) { fo.stockError = 'Enter the owner name for this property.'; app().render(); return; }
+    if (d.ownerEmail && !RW.onb.emailOk(d.ownerEmail)) { fo.stockError = 'The owner email is not valid. Leave it blank or correct it.'; app().render(); return; }
+    const seq = store.nextSeq(); const slug = d.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'property';
+    const id = 'onbp-' + seq + '-' + slug.slice(0, 22);
+    ob.properties.push({ id: id, name: d.name.trim(), location: d.location.trim(), typeLabel: (d.typeLabel || 'Rental property').trim(), ownerName: d.ownerName.trim(), ownerEmail: (d.ownerEmail || '').trim(), managerName: '', managerEmail: '' });
+    RW.onb.ensureRoutes(ob); RW.onb.resetSignoff(ob, true);
+    onbAudit('Property added manually', id + ' · ' + d.name.trim() + ' · ' + d.location.trim() + ' · owner ' + d.ownerName.trim(), id);
+    fo.propertyDraft = { name: '', location: '', typeLabel: '', ownerName: ob.org.billingContact || '', ownerEmail: '' }; fo.unitDraft.propertyId = id; fo.unitDraft.label = ''; fo.stockError = null;
+    store.save(); app().render(); ui.toast(d.name.trim() + ' added. Now add its units.', 'success');
+  };
+  H['onboarding-add-unit'] = function () {
+    const ob = OB(); const fo = RW.onb.ensureDraft(2); const d = fo.unitDraft || {};
+    if (ob.import.committed) { ui.toast('Undo the tenant import first.', 'warn'); return; }
+    const p = (ob.properties || []).find(function (x) { return x.id === d.propertyId; });
+    if (!p) { fo.stockError = 'Add a property before adding units.'; app().render(); return; }
+    if (!d.label || d.label.trim().length < 1) { fo.stockError = 'Enter a unit or house number.'; app().render(); return; }
+    if ((ob.units || []).some(function (u) { return u.propertyId === p.id && RW.onb.normUnit(u.label) === RW.onb.normUnit(d.label); })) { fo.stockError = 'Unit ' + d.label.trim().toUpperCase() + ' already exists at ' + p.name + '.'; app().render(); return; }
+    const rent = Math.round(Number(d.rent)); if (!isFinite(rent) || rent <= 0) { fo.stockError = 'Enter a monthly rent greater than zero.'; app().render(); return; }
+    const sc = d.serviceCharge === '' || d.serviceCharge === null || d.serviceCharge === undefined ? 0 : Math.round(Number(d.serviceCharge)); if (!isFinite(sc) || sc < 0) { fo.stockError = 'Service charge must be zero or more.'; app().render(); return; }
+    const depRaw = d.deposit === '' || d.deposit === null || d.deposit === undefined ? rent : Math.round(Number(d.deposit)); if (!isFinite(depRaw) || depRaw < 0) { fo.stockError = 'Deposit must be zero or more.'; app().render(); return; }
+    const seq = store.nextSeq(); const label = d.label.trim().toUpperCase();
+    const unit = { id: p.id + '-' + RW.onb.normUnit(label).toLowerCase(), propertyId: p.id, label: label, type: d.type || '1BR', rent: rent, serviceCharge: sc, deposit: depRaw, status: 'vacant', tenantName: null, email: null, phone: null, leaseStart: null, leaseEnd: null };
+    if (ob.units.some(function (u) { return u.id === unit.id; })) unit.id = unit.id + '-' + seq;
+    ob.units.push(unit); RW.onb.resetSignoff(ob, true);
+    onbAudit('Unit added manually', unit.id + ' · ' + p.name + ' · ' + label + ' · ' + unit.type + ' · rent KES ' + fmt.num(rent) + ' · service charge KES ' + fmt.num(sc), unit.id);
+    fo.unitDraft = { propertyId: p.id, label: '', type: d.type || '1BR', rent: '', serviceCharge: '', deposit: '' }; fo.stockError = null;
+    store.save(); app().render(); ui.toast('Unit ' + label + ' added to ' + p.name + '.', 'success');
+  };
+  H['onboarding-remove-property'] = function (el) {
+    const ob = OB(); if (ob.import.committed) { ui.toast('Undo the tenant import first.', 'warn'); return; }
+    const p = ob.properties.find(function (x) { return x.id === el.dataset.id; }); if (!p) return;
+    ob.properties = ob.properties.filter(function (x) { return x.id !== p.id; }); ob.units = ob.units.filter(function (u) { return u.propertyId !== p.id; }); delete ob.money.routes[p.id];
+    const fo = RW.onb.ensureDraft(2); fo.stockError = null; if (fo.unitDraft) fo.unitDraft.propertyId = ob.properties[0] ? ob.properties[0].id : ''; fo.propertyDraft = fo.propertyDraft || {};
+    RW.onb.resetSignoff(ob, true); onbAudit('Property removed during setup', p.id + ' · ' + p.name + ' and its units removed before go-live', p.id);
+    store.save(); app().render(); ui.toast(p.name + ' removed.', 'info');
+  };
+  H['onboarding-remove-unit'] = function (el) {
+    const ob = OB(); if (ob.import.committed) { ui.toast('Undo the tenant import first.', 'warn'); return; }
+    const u = ob.units.find(function (x) { return x.id === el.dataset.id; }); if (!u) return;
+    ob.units = ob.units.filter(function (x) { return x.id !== u.id; }); RW.onb.resetSignoff(ob, true);
+    onbAudit('Unit removed during setup', u.id + ' · ' + u.label + ' removed before tenant import', u.id);
+    store.save(); app().render(); ui.toast('Unit ' + u.label + ' removed.', 'info');
+  };
+
+  H['onboarding-save-route'] = function (el) {
+    const pid = el.dataset.property; const res = saveOnbRouteDraft(pid);
+    if (!res.ok) { const fo = RW.onb.ensureDraft(3); fo.moneyError = res.error; app().render(); ui.toast(res.error, 'error'); return; }
+    store.save(); app().render(); ui.toast(res.changed ? 'Payment route saved — status reset to Unverified.' : 'Payment route saved (no changes).', res.changed ? 'info' : 'success');
+  };
+  H['onboarding-verify-route'] = async function (el) {
+    const pid = el.dataset.property; const ob = OB(); const fo = RW.onb.ensureDraft(3);
+    const saved = saveOnbRouteDraft(pid); if (!saved.ok) { fo.moneyError = saved.error; app().render(); ui.toast(saved.error, 'error'); return; }
+    fo.moneyError = null; busy('verify-' + pid); app().render(); await sleep(1000);
+    const now = store.nowIso(); const r = ob.money.routes[pid];
+    r.status = 'demo_verified'; r.verifiedAt = now; r.verifiedBy = 'RentWyse verification (simulated) — bank/Safaricom ownership check';
+    fo.routeDrafts = RW.onb.clone(ob.money.routes); RW.onb.resetSignoff(ob, false);
+    onbAudit('Payment route verified (simulated)', saved.property.name + ' · ' + r.method + ' · ' + r.paybill + ' · ref prefix ' + (r.accountRef || '—') + ' · owner ' + r.accountOwner + ' · settlement ' + r.settlement + ' · read-only restriction lifted (demo)', pid);
+    store.save(); idle(); app().render(); ui.toast(saved.property.name + ' route verified (demo). ' + (RW.onb.moneyDone(ob) ? (ob.money.saved ? 'Money & rules step complete.' : 'Now save the rent rules.') : 'Verify any remaining properties.'), 'success', 'Route verified');
+  };
+  H['onboarding-save-rules'] = function () {
+    const ob = OB(); const fo = RW.onb.ensureDraft(3); const d = fo.rulesDraft || {};
+    const dueDay = Number(d.dueDay), grace = Number(d.graceDays), rate = Number(d.penaltyRate), cap = Number(d.penaltyCap), threshold = Number(d.approvalThreshold), fee = Number(d.managementFee), rem = Number(d.remindersBefore);
+    if (!isFinite(dueDay) || dueDay < 1 || dueDay > 28) { fo.moneyError = 'Rent due day must be between 1 and 28.'; app().render(); return; }
+    if (!isFinite(grace) || grace < 0 || grace > 30) { fo.moneyError = 'Grace period must be between 0 and 30 days.'; app().render(); return; }
+    if (!isFinite(rate) || rate < 0 || rate > 30) { fo.moneyError = 'Late penalty rate must be between 0% and 30%.'; app().render(); return; }
+    if (!isFinite(cap) || cap < 0) { fo.moneyError = 'Penalty cap must be zero or more.'; app().render(); return; }
+    if (!isFinite(threshold) || threshold < 0) { fo.moneyError = 'Approval threshold must be zero or more.'; app().render(); return; }
+    if (!isFinite(fee) || fee < 0 || fee > 30) { fo.moneyError = 'Management fee must be between 0% and 30%.'; app().render(); return; }
+    if (!isFinite(rem) || rem < 0 || rem > 30) { fo.moneyError = 'Reminder days must be between 0 and 30.'; app().render(); return; }
+    ob.money.rules = { dueDay: dueDay, graceDays: grace, penaltyRate: rate, penaltyCap: cap, allocation: d.allocation || 'Rent → utilities → penalty', overpayment: d.overpayment || 'Tenant credit', proration: d.proration || 'Daily (30-day month)', approvalThreshold: threshold, managementFee: fee, remindersBefore: rem };
+    ob.money.saved = true; fo.moneyError = null; fo.rulesDraft = RW.onb.clone(ob.money.rules); RW.onb.resetSignoff(ob, false);
+    onbAudit('Rent and approval rules saved', 'Due day ' + dueDay + ' · grace ' + grace + ' days · penalty ' + rate + '% (cap KES ' + fmt.num(cap) + ') · allocation: ' + ob.money.rules.allocation + ' · overpayment: ' + ob.money.rules.overpayment + ' · proration: ' + ob.money.rules.proration + ' · approval threshold KES ' + fmt.num(threshold) + ' · management fee ' + fee + '% · reminders ' + rem + ' days before due date', 'RULES-ACACIA');
+    store.save();
+    if (RW.onb.moneyDone(ob)) { ob.currentStep = 4; store.save(); app().go('onboarding', 'setup'); ui.toast('Money & rules saved and all routes verified. Next: people & permissions.', 'success'); }
+    else { app().render(); ui.toast('Rules saved. Verify every payment route to complete this step.', 'success'); }
+  };
+
+  H['onboarding-load-team'] = function () {
+    const ob = OB(); const now = store.nowIso(); let added = 0; const propertyId = ob.properties[0] ? ob.properties[0].id : 'all';
+    RW.onb.SUGGESTED_TEAM.forEach(function (t) {
+      if (ob.people.some(function (p) { return p.email === t.email || (p.role === t.role && p.name === t.name); })) return;
+      const scope = t.role === 'caretaker' ? (ob.properties.some(function (p) { return p.id === t.scope; }) ? t.scope : propertyId) : 'all';
+      const seq = store.nextSeq(); ob.people.push({ id: 'person-' + seq, name: t.name, email: t.email, role: t.role, scope: scope, addedAt: now });
+      added += 1;
+    });
+    if (!added) { ui.toast('The suggested team is already added.', 'info'); return; }
+    const fo = RW.onb.ensureDraft(4); fo.personError = null; store.log({ actor: ONBOARD_ACTOR, role: 'Onboarding workspace', action: 'Suggested team added', detail: added + ' people added: owner, manager, caretaker and accountant · invitations still require review and release', entity: 'TEAM-ACACIA', tag: 'onboarding' });
+    store.save(); app().render(); ui.toast(added + ' people added. Review roles and scope before invitations.', 'success');
+  };
+  H['onboarding-add-person'] = function () {
+    const ob = OB(); const fo = RW.onb.ensureDraft(4); const d = fo.personDraft || {};
+    if (!d.name || d.name.trim().length < 2) { fo.personError = 'Enter the person’s full name.'; app().render(); return; }
+    if (!RW.onb.emailOk(d.email)) { fo.personError = 'Enter a valid email address — the invitation and confirmation codes go there.'; app().render(); return; }
+    if (ob.people.some(function (p) { return p.email.toLowerCase() === d.email.trim().toLowerCase(); })) { fo.personError = 'That email is already on the team.'; app().render(); return; }
+    const role = ['owner', 'manager', 'caretaker', 'accountant'].indexOf(d.role) !== -1 ? d.role : 'caretaker';
+    let scope = d.scope || 'all';
+    if (role === 'caretaker') { if (!ob.properties.some(function (p) { return p.id === scope; })) { scope = ob.properties[0] ? ob.properties[0].id : null; } if (!scope) { fo.personError = 'Add a property before adding a caretaker.'; app().render(); return; } }
+    else if (scope !== 'all' && !ob.properties.some(function (p) { return p.id === scope; })) { scope = 'all'; }
+    const seq = store.nextSeq(); const person = { id: 'person-' + seq, name: d.name.trim(), email: d.email.trim(), role: role, scope: scope, addedAt: store.nowIso() };
+    ob.people.push(person);
+    fo.personDraft = { name: '', email: '', role: role, scope: role === 'caretaker' ? scope : 'all' }; fo.personError = null;
+    onbAudit('Team member added', person.id + ' · ' + person.name + ' · ' + (RW.onb.ROLE_INFO[role] || {}).label + ' · scope ' + RW.onb.scopeLabel(scope, ob) + ' · ' + person.email, person.id);
+    store.save(); app().render(); ui.toast(person.name + ' added as ' + (RW.onb.ROLE_INFO[role] || {}).label + '.', 'success');
+  };
+  H['onboarding-remove-person'] = function (el) {
+    const ob = OB(); const p = ob.people.find(function (x) { return x.id === el.dataset.id; }); if (!p) return;
+    if (ob.invitations.sent['person:' + p.id]) { ui.toast('Revoke the invitation before removing this person.', 'warn'); return; }
+    ob.people = ob.people.filter(function (x) { return x.id !== p.id; }); const fo = RW.onb.ensureDraft(4); fo.personError = null;
+    onbAudit('Team member removed', p.id + ' · ' + p.name + ' · ' + p.email + ' removed before invitation', p.id);
+    store.save(); app().render(); ui.toast(p.name + ' removed from the team.', 'info');
+  };
+
+  /* ------------------------------ tenant import ------------------------------ */
+  function resetImportState(fileName, isSample) {
+    const ob = OB();
+    ob.import = { step: 1, fileName: fileName, isSample: isSample, mapping: RW.onb.clone(RW.onb.DEFAULT_MAPPING), raw: RW.onb.clone(RW.onb.SAMPLE_TENANT_ROWS), validatedAt: null, resolutions: {}, committed: false, batchId: null, committedAt: null, stats: null, undoAvailable: false, error: null };
+    return ob.import;
+  }
+  H['onboarding-import-sample'] = function () {
+    const ob = OB(); if (!ob.units.length) { ui.toast('Load the property register first.', 'warn'); return; }
+    if (ob.import.committed) { ui.toast('Undo the current import before starting another.', 'warn'); return; }
+    resetImportState('acacia-court-tenant-register.csv', true);
+    onbAudit('Tenant register uploaded (synthetic demo file)', 'acacia-court-tenant-register.csv · 8 rows · columns matched 14 of 14 automatically', 'IMP-STAGING');
+    store.save(); app().render(); ui.toast('Sample tenant register loaded — review the column mapping.', 'success');
+  };
+  H['onboarding-import-back'] = function () {
+    const imp = OB().import; if (imp.committed) return;
+    imp.step = imp.step === 2 ? 1 : 0; imp.error = null; store.save(); app().render();
+  };
+  H['onboarding-import-reset'] = function () {
+    const ob = OB(); if (ob.import.committed) { ui.toast('Undo the committed import first.', 'warn'); return; }
+    ob.import = { step: 0, fileName: null, isSample: false, mapping: null, raw: null, validatedAt: null, resolutions: {}, committed: false, batchId: null, committedAt: null, stats: null, undoAvailable: false, error: null };
+    store.save(); app().render();
+  };
+  H['onboarding-import-validate'] = function () {
+    const ob = OB(); const imp = ob.import; const map = imp.mapping || {};
+    const missing = RW.onb.MAP_FIELDS.filter(function (f) { return !map[f[0]]; }).map(function (f) { return f[1]; });
+    if (missing.length) { imp.error = 'Map every core column before validating: ' + missing.join(', ') + '.'; store.save(); app().render(); ui.toast('Map all core columns first.', 'error'); return; }
+    imp.step = 2; imp.validatedAt = store.nowIso(); imp.error = null;
+    const v = RW.onb.validateImport(ob);
+    onbAudit('Tenant register validated', (imp.fileName || 'tenant register') + ' · ' + v.rows.length + ' rows read · ' + v.included.length + ' ready · ' + v.acceptedWarnings + ' warning' + (v.acceptedWarnings === 1 ? '' : 's') + ' accepted · ' + v.blockers + ' blocker' + (v.blockers === 1 ? '' : 's') + ' · ' + v.duplicates + ' duplicate skipped · ' + v.ignored + ' ignored', 'IMP-STAGING');
+    store.save(); app().render(); ui.toast('Validation complete — ' + v.blockers + ' blocker' + (v.blockers === 1 ? '' : 's') + ' and ' + v.acceptedWarnings + ' warning' + (v.acceptedWarnings === 1 ? '' : 's') + ' to review.', v.blockers ? 'warn' : 'success'); window.scrollTo({ top: 0, behavior: RW.app.REDUCED ? 'auto' : 'smooth' });
+  };
+  function onbSetResolution(rowNo, patch) { const imp = OB().import; imp.resolutions[rowNo] = Object.assign({}, imp.resolutions[rowNo] || {}, patch); store.save(); }
+  H['onboarding-import-fix-date'] = function (el) {
+    const rowNo = Number(el.dataset.row); const d = OB().opening.cutoverDate || '2026-04-01'; onbSetResolution(rowNo, { leaseStart: d });
+    app().render(); ui.toast('Row ' + rowNo + ' lease start fixed to ' + fmt.date(d) + '.', 'success');
+  };
+  H['onboarding-import-ack'] = function (el) {
+    const rowNo = Number(el.dataset.row); const kind = el.dataset.kind === 'sharedPhone' ? 'sharedPhone' : 'noEmail';
+    onbSetResolution(rowNo, kind === 'sharedPhone' ? { sharedPhone: true } : { noEmail: true });
+    app().render(); ui.toast(kind === 'sharedPhone' ? 'Shared phone accepted for row ' + rowNo + '.' : 'Invitation deferred for row ' + rowNo + ' — assisted activation letter will be prepared.', 'success');
+  };
+  H['onboarding-import-ignore'] = function (el) { const rowNo = Number(el.dataset.row); onbSetResolution(rowNo, { ignored: true }); app().render(); ui.toast('Row ' + rowNo + ' ignored — it will not be imported.', 'info'); };
+  H['onboarding-import-commit'] = async function () {
+    const ob = OB(); const v = RW.onb.validateImport(ob);
+    if (!v.canCommit) { ui.toast('Resolve or ignore every blocked row before committing.', 'error'); return; }
+    busy('onbImportCommit'); app().render(); await sleep(950);
+    const now = store.nowIso(); const seq = store.nextSeq(); const batchId = 'IMP-AC-' + String(seq).slice(-4);
+    ob.tenants = [];
+    v.included.forEach(function (r) {
+      const unit = ob.units.find(function (u) { return u.id === r.unitId; }); const tSeq = store.nextSeq();
+      const tenant = { id: 'tenant-' + tSeq, name: String(r.tenantName || '').trim(), tenantType: r.tenantType || 'Individual', email: r.email || '', phone: r.phone, rawPhone: r.rawPhone || '', unitId: r.unitId, unitLabel: r.unitLabel, propertyId: r.propertyId, propertyName: r.propertyName, leaseStart: r.leaseStart, leaseEnd: r.leaseEnd, rent: r.rent, deposit: r.deposit, serviceCharge: unit ? unit.serviceCharge : 0, dueDay: r.dueDay, openingArrears: r.openingArrears, openingCredit: r.openingCredit, notes: r.notes || '', inviteDeferred: !!r.deferred, status: 'active', createdAt: now };
+      ob.tenants.push(tenant);
+      if (unit) { unit.status = 'occupied'; unit.tenantName = tenant.name; unit.email = tenant.email; unit.phone = tenant.phone; unit.leaseStart = tenant.leaseStart; unit.leaseEnd = tenant.leaseEnd; }
+    });
+    ob.import.committed = true; ob.import.batchId = batchId; ob.import.committedAt = now; ob.import.undoAvailable = true; ob.import.step = 2; ob.import.error = null;
+    ob.import.stats = { valid: v.counts.valid, warnings: v.acceptedWarnings, duplicates: v.duplicates, ignored: v.ignored };
+    const totals = RW.onb.moneyTotals(ob);
+    RW.onb.resetSignoff(ob, true);
+    onbAudit('Tenant register imported', batchId + ' · ' + ob.tenants.length + ' tenancies committed from ' + (ob.import.fileName || 'tenant register') + ' · ' + v.acceptedWarnings + ' warning' + (v.acceptedWarnings === 1 ? '' : 's') + ' accepted · ' + v.duplicates + ' duplicate skipped · ' + v.ignored + ' row ignored · opening arrears KES ' + fmt.num(totals.arrears) + ' · credits KES ' + fmt.num(totals.credits) + ' · deposits recorded KES ' + fmt.num(totals.deposits), batchId);
+    store.save(); idle(); app().render(); ui.toast(ob.tenants.length + ' tenancies imported. Units are marked occupied and draft invitations are prepared.', 'success', 'Tenant register committed');
+  };
+  H['onboarding-import-undo'] = function () {
+    const ob = OB(); if (ob.goLive.live) { ui.toast('The workspace is live; the import can no longer be undone.', 'warn'); return; }
+    if (!ob.import.committed) return;
+    const batchId = ob.import.batchId; const n = ob.tenants.length;
+    ob.tenants = []; ob.import.committed = false; ob.import.committedAt = null; ob.import.stats = null; ob.import.batchId = null; ob.import.undoAvailable = false; ob.import.resolutions = {}; ob.import.step = 2;
+    ob.units.forEach(function (u) { u.status = 'vacant'; u.tenantName = null; u.email = null; u.phone = null; u.leaseStart = null; u.leaseEnd = null; });
+    // Remove any draft or already-sent tenant invitations and their inbox messages.
+    Object.keys(ob.invitations.sent || {}).forEach(function (k) { if (k.indexOf('tenant:') === 0) delete ob.invitations.sent[k]; });
+    ob.inbox.messages = (ob.inbox.messages || []).filter(function (m) { return m.kind !== 'tenant'; });
+    RW.uiState.flow.inbox = null; RW.onb.resetSignoff(ob, true); RW.onb.logInvite(ob, 'Tenant import undone', batchId + ' · ' + n + ' tenancies removed; units reset to vacant.');
+    onbAudit('Tenant import undone', batchId + ' · ' + n + ' tenancies removed · units reset to vacant · draft and sent tenant invitations removed', batchId);
+    store.save(); app().render(); ui.toast('Import undone — units reset to vacant and tenant invitations removed.', 'success');
+  };
+  H['onboarding-opening-save'] = function () {
+    const ob = OB(); const fo = RW.onb.ensureDraft(6); const d = fo.openingDraft || {};
+    const isDate = function (s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')); };
+    if (!isDate(d.cutoverDate)) { d.error = 'Choose a valid go-live / cutover date.'; app().render(); return; }
+    if (!isDate(d.firstBillingDate)) { d.error = 'Choose a valid first billing date.'; app().render(); return; }
+    if (d.firstBillingDate < d.cutoverDate) { d.error = 'The first billing date cannot be before the go-live / cutover date.'; app().render(); return; }
+    const ownerOpening = Number(d.ownerOpening); if (!isFinite(ownerOpening)) { d.error = 'Owner opening balance must be a number (use 0 if none).'; app().render(); return; }
+    const now = store.nowIso();
+    Object.assign(ob.opening, { cutoverDate: d.cutoverDate, firstBillingDate: d.firstBillingDate, priorSystem: d.priorSystem || 'Spreadsheet', mode: d.mode || 'opening_balances', ownerOpening: ownerOpening, shadowRun: !!d.shadowRun, notes: (d.notes || '').trim(), confirmed: true, confirmedAt: now });
+    d.error = null; d.confirmed = true; d.confirmedAt = now;
+    const totals = RW.onb.moneyTotals(ob); RW.onb.resetSignoff(ob, true);
+    onbAudit('Opening position confirmed', 'Cutover ' + fmt.date(ob.opening.cutoverDate) + ' · first billing ' + fmt.date(ob.opening.firstBillingDate) + ' · ' + (ob.opening.mode === 'start_clean' ? 'start clean (opening balances ignored)' : 'opening balances brought across: arrears KES ' + fmt.num(totals.arrears) + ', credits KES ' + fmt.num(totals.credits) + ', deposits held KES ' + fmt.num(totals.deposits)) + ' · owner opening balance KES ' + fmt.num(ownerOpening) + ' · prior system ' + ob.opening.priorSystem + ' · shadow cycle ' + (ob.opening.shadowRun ? 'planned' : 'not planned') + (ob.opening.notes ? ' · notes: ' + ob.opening.notes : ''), 'OPEN-ACACIA');
+    ob.currentStep = 7; store.save(); app().go('onboarding', 'setup'); ui.toast('Opening position confirmed. Next: run the go-live checklist.', 'success');
+  };
+
+  /* ------------------------------ invitations ------------------------------ */
+  function testEmailHtml(ob, now) {
+    const orgName = ob.org.legalName || 'Acacia Court Apartments';
+    return '<div class="email-card"><div class="email-meta"><div><span class="label">From</span>' + e(RW.onb.FROM) + '</div><div><span class="label">Reply-to</span>' + e(ob.org.billingEmail) + '</div><div><span class="label">To</span>' + e(ob.org.billingEmail) + '</div></div><div class="email-head"><div class="email-logo">' + RW.public.logoSvg() + '<div><b>' + e(orgName) + '</b><span>Tenant &amp; property portal</span></div></div><span class="pill dark">Setup test</span></div><div class="email-body"><div class="tag">[Test] ' + e(orgName) + ' setup on RentWyse</div><h2>Your setup email is working</h2><p class="email-pre">Sender identity, reply-to and delivery confirmed in the simulated inbox.</p><p>This is a test email from the onboarding workspace for <strong>' + e(orgName) + '</strong>. If you can read this, invitation emails will come from the same sender name and reply-to address.</p><ul class="email-list"><li>' + RW.icon('check', 14) + '<span>Sender: ' + e(RW.onb.FROM) + '</span></li><li>' + RW.icon('check', 14) + '<span>Reply-to: ' + e(ob.org.billingEmail) + '</span></li><li>' + RW.icon('check', 14) + '<span>Sign-in: email confirmation code or Google — no password</span></li></ul><div class="email-note">' + RW.icon('shield', 15) + '<span>No real email was sent. This message exists only in the simulated inbox.</span></div><p class="email-sign">Regards,<br><strong>' + e(orgName) + '</strong><br><span class="muted">Invited via RentWyse · synthetic demo</span></p></div><div class="email-foot">' + RW.icon('lock', 13) + ' Setup test · delivered ' + fmt.dateTime(now) + ' · local only</div></div>';
+  }
+  H['onboard-send-test-email'] = async function () {
+    const ob = OB(); if (!RW.onb.emailOk(ob.org.billingEmail)) { ui.toast('Save a valid billing email in Step 1 first.', 'error'); return; }
+    busy('testEmail'); app().render(); await sleep(700);
+    const now = store.nowIso(); const seq = store.nextSeq(); const orgName = ob.org.legalName;
+    const msg = { id: 'MSG-' + seq, kind: 'test', key: 'test:' + seq, inviteId: null, orgName: orgName, from: RW.onb.FROM, to: ob.org.billingEmail, recipientName: ob.org.billingContact, roleKey: 'person', roleLabel: 'Setup test', scopeLabel: '', subject: '[Test] ' + orgName + ' setup on RentWyse', html: testEmailHtml(ob, now), sentAt: now, read: false, code: null };
+    ob.inbox.messages.unshift(msg); ob.goLive.testEmailSentAt = now;
+    store.log({ actor: ONBOARD_ACTOR, role: 'Onboarding workspace', action: 'Setup test email delivered (simulated)', detail: 'To ' + ob.org.billingEmail + ' · from ' + RW.onb.FROM + ' · reply-to ' + ob.org.billingEmail + ' · no real email sent', entity: 'MSG-TEST', tag: 'onboarding' });
+    store.save(); idle(); app().render(); ui.toast('Test email delivered to ' + ob.org.billingEmail + ' in the simulated inbox.', 'success', 'Test email ready');
+  };
+  H['open-invite-preview'] = function (el) { app().setModal({ type: 'invite-preview', kind: el.dataset.kind, id: el.dataset.id }); };
+  H['open-edit-invite-email'] = function (el) {
+    const key = el.dataset.key; const rec = RW.onb.findRecipient(key); if (!rec) { ui.toast('Recipient not found — commit the tenant register first.', 'warn'); return; }
+    if (rec.sent) { ui.toast('Revoke the sent invitation before changing this email.', 'warn'); return; }
+    const body = '<p class="small" style="margin-top:0">' + (rec.deferred ? '<strong>' + e(rec.name) + '</strong> has no email on file. Add a verified email so the invitation can be released instead of using an assisted activation letter.' : 'Update the email address for <strong>' + e(rec.name) + '</strong> before the invitation is sent.') + '</p><div class="field"><label for="editInviteEmail">Email address</label><input class="input" id="editInviteEmail" type="email" maxlength="90" value="' + e(rec.email || '') + '" placeholder="name@example"><span class="hint">Invitation links and confirmation codes are bound to this address.</span></div><div class="form-error" id="editEmailError" style="display:none;margin:12px 0 0"></div>';
+    app().infoModal({ title: rec.deferred ? 'Add email address' : 'Edit recipient email', subtitle: rec.roleLabel + ' · ' + rec.scopeLabel, body: body, footer: '<button type="button" class="btn" data-action="close-modal">Cancel</button><button type="button" class="btn primary" data-action="invite-email-save" data-key="' + e(key) + '">Save email</button>', size: 'md', eyebrow: 'Invitations · Recipient' });
+    setTimeout(function () { const inp = document.getElementById('editInviteEmail'); if (inp) { inp.focus(); inp.select(); } }, 40);
+  };
+  H['invite-email-save'] = function (el) {
+    const key = el.dataset.key; const rec = RW.onb.findRecipient(key); const inp = document.getElementById('editInviteEmail'); const err = document.getElementById('editEmailError'); const email = inp ? inp.value.trim() : '';
+    if (!rec) return;
+    if (rec.sent) { if (err) { err.textContent = 'Revoke the sent invitation before changing the email.'; err.style.display = 'block'; } return; }
+    if (!RW.onb.emailOk(email)) { if (err) { err.textContent = 'Enter a valid email address, for example name@example.'; err.style.display = 'block'; } if (inp) inp.focus(); return; }
+    const ob = OB(); const wasDeferred = rec.deferred;
+    if (rec.kind === 'person') { const p = ob.people.find(function (x) { return x.id === rec.id; }); if (p) p.email = email; }
+    else { const t = ob.tenants.find(function (x) { return x.id === rec.id; }); if (t) { t.email = email; t.inviteDeferred = false; const u = ob.units.find(function (x) { return x.id === t.unitId; }); if (u) u.email = email; } }
+    RW.onb.logInvite(ob, wasDeferred ? 'Recipient email added' : 'Recipient email updated', rec.name + ' · ' + email + (wasDeferred ? ' · invitation no longer deferred' : ''));
+    onbAudit(wasDeferred ? 'Recipient email added' : 'Recipient email updated', key + ' · ' + rec.name + ' · ' + email + (wasDeferred ? ' · was deferred without email' : ''), key);
+    store.save(); us().modal = null; app().render(); ui.toast('Email saved for ' + rec.name + '.', 'success');
+  };
+  H['invitations-send'] = async function () {
+    const ob = OB(); const fl = RW.onb.ensureInviteFlow(); if (!ob.invitations.reviewed) { fl.error = 'Review and confirm the invitation list before sending.'; app().render(); return; }
+    const cands = RW.onb.sendCandidates(ob); if (!cands.length) { ui.toast('There are no invitations ready to send.', 'info'); return; }
+    fl.error = null; busy('invitesSend'); app().render(); await sleep(1000);
+    const now = store.nowIso(); const names = [];
+    cands.forEach(function (rec) {
+      const seq = store.nextSeq(); const inviteId = 'INV-AC-' + String(1000 + (seq - 5000)); const content = RW.onb.inviteContent(rec, ob);
+      ob.invitations.sent[rec.key] = { inviteId: inviteId, sentAt: now, deliveredAt: now, resendCount: 0, openedAt: null, activatedAt: null, code: RW.onb.CODE };
+      ob.inbox.messages.unshift({ id: 'MSG-' + seq, kind: rec.kind, key: rec.key, inviteId: inviteId, orgName: ob.org.legalName, from: RW.onb.FROM, to: rec.email, recipientName: rec.name, roleKey: rec.roleKey, roleLabel: rec.roleLabel, scopeLabel: rec.scopeLabel, subject: content.subject, preheader: content.preheader, html: RW.onb.emailHtml(rec, ob), sentAt: now, read: false, code: RW.onb.CODE });
+      names.push(rec.name);
+    });
+    ob.invitations.lastBatchAt = now;
+    const staffN = cands.filter(function (r) { return r.kind === 'person'; }).length; const tenantN = cands.length - staffN;
+    RW.onb.logInvite(ob, 'Invitations released (simulated)', cands.length + ' sent — ' + staffN + ' staff/owner, ' + tenantN + ' tenant · delivered to simulated inbox' + (tenantN === 0 && ob.invitations.holdTenantInvites ? ' · tenant hold still on' : ''));
+    onbAudit('Invitations released (simulated)', cands.length + ' invitations sent: ' + names.join(', ') + ' · delivered to simulated inbox · no real email sent' + (tenantN === 0 && ob.invitations.holdTenantInvites ? ' · tenant invitations held until go-live' : ''), 'INV-AC-BATCH');
+    store.save(); idle(); app().render(); ui.toast(cands.length + ' invitation' + (cands.length === 1 ? '' : 's') + ' delivered to the simulated inbox. Open Inbox & login to try sign-in.', 'success', 'Invitations sent (simulated)');
+  };
+  H['invite-resend'] = function (el) {
+    const key = el.dataset.key; const ob = OB(); const rec = RW.onb.findRecipient(key); const s = ob.invitations.sent[key];
+    if (!rec || !s || s.activatedAt) { ui.toast('This invitation cannot be resent.', 'info'); return; }
+    const now = store.nowIso(); s.resendCount = (s.resendCount || 0) + 1; s.sentAt = now; s.deliveredAt = now;
+    let msg = ob.inbox.messages.find(function (m) { return m.key === key && m.kind !== 'test'; });
+    if (msg) { msg.sentAt = now; msg.read = false; msg.activatedAt = null; msg.subject = RW.onb.inviteContent(rec, ob).subject; msg.html = RW.onb.emailHtml(rec, ob); } else {
+      const seq = store.nextSeq(); const c = RW.onb.inviteContent(rec, ob);
+      ob.inbox.messages.unshift({ id: 'MSG-' + seq, kind: rec.kind, key: key, inviteId: s.inviteId, orgName: ob.org.legalName, from: RW.onb.FROM, to: rec.email, recipientName: rec.name, roleKey: rec.roleKey, roleLabel: rec.roleLabel, scopeLabel: rec.scopeLabel, subject: c.subject, preheader: c.preheader, html: RW.onb.emailHtml(rec, ob), sentAt: now, read: false, code: s.code || RW.onb.CODE });
+    }
+    RW.onb.logInvite(ob, 'Invitation re-sent (simulated)', rec.name + ' · ' + rec.email + ' · resend #' + s.resendCount);
+    onbAudit('Invitation re-sent (simulated)', key + ' · ' + rec.name + ' · ' + rec.email + ' · resend #' + s.resendCount + ' · delivered to simulated inbox', s.inviteId);
+    RW.uiState.flow.inbox = null; store.save(); app().render(); ui.toast('Invitation re-sent to ' + rec.email + ' (simulated).', 'success');
+  };
+  H['invite-revoke'] = function (el) {
+    const key = el.dataset.key; const rec = RW.onb.findRecipient(key); if (!rec || !rec.sent || rec.sent.activatedAt) { ui.toast('Only sent, not-yet-activated invitations can be revoked.', 'warn'); return; }
+    app().infoModal({ eyebrow: 'Invitations · Revoke', title: 'Revoke invitation for ' + rec.name + '?', size: 'sm', subtitle: (rec.email || '') + ' · ' + rec.roleLabel + ' · ' + rec.scopeLabel,
+      body: '<p class="small" style="margin-top:0">The single-use invitation link stops working immediately and the email is removed from the simulated inbox. The recipient record stays on the team or tenant register so you can correct the email and send a new invitation.</p><div class="callout warn" style="margin-bottom:0">' + RW.icon('info', 17) + '<div>If the recipient has already activated their account, revoke access from their user record instead (not simulated here).</div></div>',
+      footer: '<button type="button" class="btn" data-action="close-modal">Cancel</button><button type="button" class="btn danger" data-action="invite-revoke-confirm" data-key="' + e(key) + '">' + RW.icon('x', 15) + 'Revoke invitation</button>' });
+  };
+  H['invite-revoke-confirm'] = function (el) {
+    const key = el.dataset.key; const ob = OB(); const rec = RW.onb.findRecipient(key); const s = ob.invitations.sent[key];
+    if (!rec || !s || s.activatedAt) { us().modal = null; app().render(); return; }
+    delete ob.invitations.sent[key]; ob.inbox.messages = (ob.inbox.messages || []).filter(function (m) { return m.key !== key; });
+    if (RW.uiState.flow.inbox) RW.uiState.flow.inbox = null;
+    RW.onb.logInvite(ob, 'Invitation revoked', rec.name + ' · ' + rec.email + ' · invite ' + s.inviteId + ' revoked before activation');
+    onbAudit('Invitation revoked', key + ' · ' + rec.name + ' · ' + rec.email + ' · ' + s.inviteId + ' revoked before activation · email removed from simulated inbox', s.inviteId);
+    us().modal = null; store.save(); app().render(); ui.toast('Invitation revoked for ' + rec.name + '.', 'info');
+  };
+
+  /* ------------------------------ inbox & login ------------------------------ */
+  function inboxContext() { const f = RW.onb.ensureInboxFlow(); const ob = OB(); const msgs = (ob.inbox.messages || []).slice().sort(function (a, b) { return a.sentAt < b.sentAt ? 1 : -1; }); if (!msgs.length) return { f: f, msg: null }; if (!f.selectedId || !msgs.some(function (m) { return m.id === f.selectedId; })) f.selectedId = msgs[0].id; return { f: f, msg: msgs.find(function (m) { return m.id === f.selectedId; }) }; }
+  function completeOnbActivation(msg, method) {
+    const ob = OB(); const now = store.nowIso(); msg.read = true; msg.activatedAt = now;
+    const s = (ob.invitations.sent || {})[msg.key]; if (s) { s.activatedAt = now; s.openedAt = s.openedAt || now; s.method = method; } else { ob.invitations.sent[msg.key] = { inviteId: msg.inviteId || 'INV-AC', sentAt: msg.sentAt, deliveredAt: msg.sentAt, resendCount: 0, openedAt: now, activatedAt: now, method: method, code: RW.onb.CODE }; }
+    if (msg.kind === 'tenant') { const t = (ob.tenants || []).find(function (x) { return x.id === msg.key.replace('tenant:', ''); }); if (t) t.inviteActivatedAt = now; }
+    RW.onb.logInvite(ob, 'Invitation activated', msg.recipientName + ' · ' + msg.roleLabel + ' · ' + (msg.scopeLabel || '') + ' · via ' + (method === 'google' ? 'Google sign-in' : 'email confirmation code') + ' (simulated)');
+    store.log({ actor: msg.recipientName, role: msg.roleLabel, action: 'Invitation activated (simulated login)', detail: (msg.inviteId || 'INV-AC') + ' · ' + msg.recipientName + ' · ' + msg.roleLabel + (msg.scopeLabel ? ' · ' + msg.scopeLabel : '') + ' · via ' + (method === 'google' ? 'Google sign-in' : 'email confirmation code') + ' · no real session created', entity: msg.inviteId || 'INV-AC', tag: 'onboarding' });
+    store.save();
+  }
+  H['open-inbox-message'] = function (el) {
+    const ob = OB(); const f = RW.onb.ensureInboxFlow(); const msg = (ob.inbox.messages || []).find(function (m) { return m.id === el.dataset.id; }); if (!msg) return;
+    f.selectedId = msg.id; f.stage = 'message'; f.error = null; msg.read = true; store.save(); app().render();
+  };
+  H['inbox-open-login'] = function () { const c = inboxContext(); if (!c.msg) return; c.f.stage = 'login'; c.f.error = null; c.msg.read = true; store.save(); app().render(); };
+  H['inbox-send-code'] = async function () {
+    const c = inboxContext(); if (!c.msg) return; c.f.error = null; busy('inboxCode'); app().render(); await sleep(750);
+    c.f.stage = 'code'; c.f.error = null; idle(); app().render(); ui.toast('Confirmation code sent to ' + c.msg.to + ' (simulated).', 'info', 'Check your email');
+  };
+  H['inbox-open-google'] = function () { const c = inboxContext(); if (!c.msg) return; c.f.stage = 'google'; c.f.error = null; app().render(); };
+  H['inbox-google-continue'] = async function () {
+    const c = inboxContext(); if (!c.msg) return; busy('inboxGoogle'); app().render(); await sleep(900);
+    completeOnbActivation(c.msg, 'google'); c.f.stage = 'success'; c.f.method = 'google'; c.f.error = null; idle(); app().render(); ui.toast('Signed in as ' + c.msg.recipientName + ' via simulated Google.', 'success', 'Login complete');
+  };
+  H['inbox-verify-code'] = async function () {
+    const c = inboxContext(); if (!c.msg) return; const inp = document.getElementById('otpCode'); const code = inp ? inp.value.trim() : '';
+    if (!/^\d{6}$/.test(code)) { c.f.error = 'Enter the six-digit confirmation code from the email.'; app().render(); return; }
+    if (code !== String(c.msg.code || RW.onb.CODE)) { c.f.error = 'That code does not match. Check the demo code shown above and try again.'; app().render(); return; }
+    c.f.error = null; busy('inboxVerify'); app().render(); await sleep(800);
+    completeOnbActivation(c.msg, 'code'); c.f.stage = 'success'; c.f.method = 'code'; idle(); app().render(); ui.toast('Signed in as ' + c.msg.recipientName + ' (simulated).', 'success', 'Code verified');
+  };
+  H['inbox-back-to-message'] = function () { const c = inboxContext(); if (!c.msg) return; c.f.stage = 'message'; c.f.error = null; app().render(); };
+  H['inbox-view-success'] = function () { const c = inboxContext(); if (!c.msg) return; c.f.stage = 'success'; c.f.method = c.msg.method || ((OB().invitations.sent || {})[c.msg.key] || {}).method || 'code'; c.f.error = null; app().render(); };
+  H['inbox-open-role'] = function (el) { const map = { owner: 'landlord', manager: 'manager', caretaker: 'caretaker', accountant: 'accountant', tenant: 'tenant' }; const role = map[el.dataset.role] || 'tenant'; app().enterRole(role); };
+  H['inbox-signout'] = function () { const c = inboxContext(); if (!c.msg) return; c.f.stage = 'message'; c.f.error = null; c.f.method = null; app().render(); ui.toast('Signed out of the simulated session.', 'info'); };
+
+  /* ------------------------------ go-live --------------------------------- */
+  H['onboard-preview-rentrun'] = async function () {
+    const ob = OB(); if (!RW.onb.importDone(ob)) { ui.toast('Commit the tenant register first (Step 5).', 'warn'); return; }
+    if (!RW.onb.openingDone(ob)) { ui.toast('Confirm the opening position first (Step 6).', 'warn'); return; }
+    busy('onbPreview'); app().render(); await sleep(850);
+    const lines = ob.tenants.map(function (t) { const u = ob.units.find(function (x) { return x.id === t.unitId; }); const sc = u ? Number(u.serviceCharge) || 0 : 0; return { unitLabel: t.unitLabel, tenantName: t.name, rent: Number(t.rent) || 0, serviceCharge: sc, total: (Number(t.rent) || 0) + sc }; });
+    const rentTotal = lines.reduce(function (s, l) { return s + l.rent; }, 0); const serviceTotal = lines.reduce(function (s, l) { return s + l.serviceCharge; }, 0);
+    const totals = RW.onb.moneyTotals(ob); const clean = ob.opening.mode === 'start_clean';
+    const cutDay = Number(String(ob.opening.cutoverDate).slice(8, 10)) || 1;
+    const preview = { at: store.nowIso(), count: lines.length, lines: lines, rentTotal: rentTotal, serviceTotal: serviceTotal, total: rentTotal + serviceTotal, firstBillingDate: ob.opening.firstBillingDate, openingArrears: clean ? 0 : totals.arrears, openingCredits: clean ? 0 : totals.credits, depositsHeld: totals.deposits, shadowRun: !!ob.opening.shadowRun, mode: ob.opening.mode, prorationNote: cutDay !== 1 ? 'Mid-month cutover on ' + fmt.date(ob.opening.cutoverDate) + ': the first invoice will apply the “' + ob.money.rules.proration + '” rule. The preview above shows a full monthly cycle for comparison.' : null };
+    ob.goLive.preview = preview; RW.onb.resetSignoff(ob, false);
+    onbAudit('First rent-run preview generated', 'First billing ' + fmt.date(preview.firstBillingDate) + ' · ' + preview.count + ' preview invoices · rent KES ' + fmt.num(rentTotal) + ' + service charge KES ' + fmt.num(serviceTotal) + ' = KES ' + fmt.num(preview.total) + ' · opening arrears ' + fmt.num(preview.openingArrears) + ' · credits ' + fmt.num(preview.openingCredits) + ' · deposits held ' + fmt.num(preview.depositsHeld) + ' · PREVIEW ONLY — no invoices issued and no messages sent', 'PREVIEW-AC-001');
+    store.save(); idle(); app().render(); ui.toast('First rent-run preview generated — nothing issued.', 'success', 'Preview ready');
+  };
+  H['onboard-signoff'] = async function () {
+    const ob = OB(); const fo = RW.onb.ensureDraft(7); const d = fo.signoffDraft || {}; const nameEl = document.getElementById('signoffName'); if (nameEl) d.name = nameEl.value;
+    RW.uiState.flow.onboarding.signoffDraft = d;
+    if (!d.name || d.name.trim().length < 2) { fo.signoffError = 'Enter the full name of the person signing off.'; app().render(); return; }
+    if (!d.confirm) { fo.signoffError = 'Tick the confirmation to record the sign-off.'; app().render(); return; }
+    const r = RW.onb.readiness(ob); const missing = r.gates.filter(function (g) { return g.key !== 'signoff' && !g.done; });
+    if (missing.length) { fo.signoffError = 'Complete the remaining gates first: ' + missing.map(function (g) { return g.title; }).join(' · ') + '.'; app().render(); ui.toast('Some go-live gates are not green yet.', 'error'); return; }
+    busy('onbSignoff'); fo.signoffError = null; app().render(); await sleep(750);
+    const now = store.nowIso(); ob.goLive.signedOffBy = d.name.trim(); ob.goLive.signedOffAt = now; fo.signoffDraft = { name: d.name.trim(), confirm: true };
+    onbAudit('Go-live sign-off recorded', d.name.trim() + ' · ' + ob.org.legalName + ' · ' + ob.properties.length + ' propert' + (ob.properties.length === 1 ? 'y' : 'ies') + ' · ' + ob.units.length + ' units · ' + ob.tenants.length + ' tenancies · opening position confirmed · invitations reviewed and test email delivered · first rent run previewed · authorised for launch', 'SIGNOFF-ACACIA');
+    store.save(); idle(); app().render(); ui.toast('Sign-off recorded by ' + d.name.trim() + '. The launch button is now enabled.', 'success', 'Signed off');
+  };
+  H['onboard-go-live'] = async function () {
+    const ob = OB(); if (ob.goLive.live) return; const r = RW.onb.readiness(ob); const missing = r.gates.filter(function (g) { return !g.done; });
+    if (missing.length) { ui.toast('Not ready to launch: ' + missing.map(function (g) { return g.title; }).join(' · '), 'error'); return; }
+    busy('onbGoLive'); app().render(); await sleep(1200);
+    const now = store.nowIso(); ob.goLive.live = true; ob.goLive.liveAt = now; ob.invitations.holdTenantInvites = false;
+    const c = RW.onb.inviteCounts(ob); const plan = RW.onb.planFor(ob);
+    RW.onb.logInvite(ob, 'Workspace went live', ob.org.legalName + ' went live · tenant invitation hold lifted · ' + c.ready + ' invitation' + (c.ready === 1 ? '' : 's') + ' ready to release');
+    onbAudit('Workspace went live', ob.org.legalName + ' · Acacia Court · ' + ob.units.length + ' units · ' + ob.tenants.length + ' tenancies · ' + ob.people.length + ' team members · ' + ob.properties.length + ' verified payment route' + (ob.properties.length === 1 ? '' : 's') + ' · plan ' + (plan ? plan.plan + ' for ' + plan.units + ' units' : 'confirmed') + ' · signed off by ' + ob.goLive.signedOffBy + ' · tenant invitation hold lifted', 'GOLIVE-ACACIA');
+    store.save(); idle(); app().render(); window.scrollTo({ top: 0, behavior: RW.app.REDUCED ? 'auto' : 'smooth' }); ui.toast('Acacia Court is live. Release the held tenant invitations from Invitations or Inbox & login.', 'success', 'Workspace live');
+  };
+  H['export-onboarding-summary'] = function () {
+    const ob = OB(); const r = RW.onb.readiness(ob); const totals = RW.onb.moneyTotals(ob); const c = RW.onb.inviteCounts(ob); const plan = RW.onb.planFor(ob);
+    const lines = [
+      { text: 'ONBOARDING & GO-LIVE SUMMARY (SYNTHETIC DEMO)', bold: true, size: 15, gap: 22 }, { text: (ob.org.legalName || 'Acacia Court Apartments') + ' · ' + (ob.goLive.live ? 'LIVE' : r.pct + '% ready'), bold: true, gap: 16 },
+      { text: 'Organisation: ' + ob.org.legalName + ' · ' + ob.org.type + ' · billing ' + ob.org.billingEmail + ' · tenure ' + ob.org.tenure, gap: 14 },
+      { text: 'Plan at go-live: ' + (plan ? plan.plan + ' · ' + plan.units + ' units · KES ' + fmt.num(plan.exVat) + '/month before VAT (KES ' + fmt.num(plan.incVat) + ' incl. illustrative VAT)' : 'not calculated yet'), gap: 14 },
+      { text: 'Properties: ' + ob.properties.map(function (p) { return p.name + ' (' + p.location + ')'; }).join('; ') + ' · ' + ob.units.length + ' units', gap: 14 },
+      { text: 'Payment routes: ' + ob.properties.map(function (p) { const rt = ob.money.routes[p.id] || {}; return p.name + ' — ' + (rt.method || '') + ' ' + (rt.paybill || '') + ' [' + (rt.status === 'demo_verified' ? 'demo verified' : 'unverified') + ']'; }).join('; '), gap: 14 },
+      { text: 'Team: ' + ob.people.map(function (p) { return p.name + ' (' + (RW.onb.ROLE_INFO[p.role] || {}).short + ', ' + RW.onb.scopeLabel(p.scope, ob) + ')'; }).join('; '), gap: 14 },
+      { text: 'Tenancies: ' + ob.tenants.length + ' committed · opening arrears KES ' + fmt.num(totals.arrears) + ' · credits KES ' + fmt.num(totals.credits) + ' · deposits recorded KES ' + fmt.num(totals.deposits), gap: 14 },
+      { text: 'Opening position: ' + (ob.opening.confirmed ? 'cutover ' + fmt.date(ob.opening.cutoverDate) + ' · first billing ' + fmt.date(ob.opening.firstBillingDate) + ' · ' + (ob.opening.shadowRun ? 'shadow cycle planned' : 'no shadow cycle') : 'not confirmed'), gap: 14 },
+      { text: 'Invitations: ' + c.total + ' recipients · ' + c.sent + ' sent · ' + c.activated + ' activated · ' + c.ready + ' ready · ' + c.held + ' held · ' + c.deferred + ' deferred (no email) · test email ' + (ob.goLive.testEmailSentAt ? 'delivered ' + fmt.dateTime(ob.goLive.testEmailSentAt) : 'not sent'), gap: 14 },
+      { text: 'First rent-run preview: ' + (ob.goLive.preview ? ob.goLive.preview.count + ' invoices · KES ' + fmt.num(ob.goLive.preview.total) + ' · PREVIEW ONLY, not issued' : 'not generated'), gap: 14 },
+      { text: 'Sign-off: ' + (ob.goLive.signedOffAt ? ob.goLive.signedOffBy + ' · ' + fmt.dateTime(ob.goLive.signedOffAt) : 'not recorded') + ' · Go-live: ' + (ob.goLive.live ? fmt.dateTime(ob.goLive.liveAt) : 'not yet live'), gap: 14 },
+      { text: 'Readiness gates: ' + r.done + ' of ' + r.total + ' complete — ' + r.gates.map(function (g) { return (g.done ? '[x] ' : '[ ] ') + g.title; }).join(' · '), gap: 18 },
+      { text: 'Login options: email confirmation code or Google. No passwords created or sent. Invitations, test email and sign-in are simulated in this demo. No real funds, emails or documents were sent.', size: 9, bold: true }
+    ];
+    ui.downloadPdf('acacia-court-onboarding-summary.pdf', 'ONBOARDING & GO-LIVE SUMMARY', lines);
+  };
+  H['go-golive-demo'] = function () { app().closeAllOverlays(); location.hash = '#/app/onboarding/golive'; };
+
+  /* ====================================================================== */
   /* EVENT LISTENERS — input / change / submit                              */
   /* ====================================================================== */
   document.addEventListener('input', function (ev) {
@@ -1176,6 +1618,20 @@
     const el = ev.target; if (!el || !el.matches) return;
     if (el.id === 'vatToggle') { updatePricing(); return; }
     if (el.id === 'simEffective') { updateSimulator(); return; }
+    if (el.dataset.onbCheck) {
+      const parts = el.dataset.onbCheck.split('.'); const fo = us().flow.onboarding; if (!fo) return;
+      let o = fo; for (let i = 0; i < parts.length - 1; i++) { if (!o[parts[i]]) o[parts[i]] = {}; o = o[parts[i]]; }
+      o[parts[parts.length - 1]] = !!el.checked; return;
+    }
+    if (el.dataset.onbImportFile) {
+      const ob = OB(); const file = el.files && el.files[0]; if (!file) return;
+      if (ob.import.committed) { ui.toast('Undo the current import before starting another.', 'warn'); return; }
+      if (!ob.units.length) { ob.import.error = 'Load the property register (Step 2) before uploading a tenant sheet.'; store.save(); app().render(); return; }
+      if (!/\.(csv|xlsx|xls)$/i.test(file.name)) { ob.import.error = 'Unsupported file type “' + file.name + '”. Upload a CSV or Excel (.xlsx / .xls) tenant register.'; ob.import.step = 0; store.save(); app().render(); return; }
+      resetImportState(file.name, false);
+      onbAudit('Tenant register uploaded (device file metadata only)', file.name + ' · ' + fmt.fileSize(file.size || 0) + ' · demo parser uses the synthetic validation rows · 14 of 14 template columns matched automatically', 'IMP-STAGING');
+      store.save(); app().render(); ui.toast('File ready — review the column mapping.', 'success'); return;
+    }
     if (el.dataset.bind) {
       setPath(el.dataset.bind, el.value);
       if (el.dataset.bind === 'match.query') { app().renderOverlays(false); setTimeout(function () { const inp = document.getElementById('matchSearch'); if (inp) { inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e1) {} } }, 0); }
@@ -1215,6 +1671,23 @@
       return;
     }
     if (change === 'upload-map') { const f = uploadFlow(); f.mapping[el.dataset.field] = el.value; f.error = null; return; }
+    if (change === 'onboarding-person-role') {
+      const fo = RW.onb.ensureDraft(4); const role = el.value; fo.personDraft.role = role;
+      fo.personDraft.scope = role === 'caretaker' ? (OB().properties[0] ? OB().properties[0].id : 'all') : 'all';
+      fo.personError = null; app().render(); return;
+    }
+    if (change === 'onboarding-import-map') { const imp = OB().import; if (!imp.mapping) imp.mapping = {}; imp.mapping[el.dataset.field] = el.value; imp.error = null; store.save(); return; }
+    if (change === 'invite-review') {
+      const ob = OB(); const fl = RW.onb.ensureInviteFlow(); fl.error = null; ob.invitations.reviewed = !!el.checked;
+      if (ob.invitations.reviewed) { RW.onb.logInvite(ob, 'Invitation list reviewed', ob.people.length + ' staff/owner and ' + ob.tenants.length + ' tenant recipients reviewed before sending.'); onbAudit('Invitation list reviewed', ob.people.length + ' staff/owner and ' + ob.tenants.length + ' tenant recipients · email content and tenant hold reviewed', 'INV-AC-REVIEW'); }
+      store.save(); app().render(); return;
+    }
+    if (change === 'invite-hold') {
+      const ob = OB(); ob.invitations.holdTenantInvites = !!el.checked;
+      RW.onb.logInvite(ob, el.checked ? 'Tenant invitation hold enabled' : 'Tenant invitation hold released', el.checked ? 'Tenant invitations will wait until after go-live.' : 'Tenant invitations can now be released with the next batch.');
+      onbAudit(el.checked ? 'Tenant invitation hold enabled' : 'Tenant invitation hold released', 'Acacia Court · tenant invitations ' + (el.checked ? 'held until after go-live' : 'released for sending'), 'INV-AC-HOLD');
+      store.save(); app().render(); return;
+    }
     if (change === 'estate-notice-template') { const f = estateNoticeFlow(); f.template = el.value; const preset = ESTATE_NOTICE_PRESETS[el.value] || ESTATE_NOTICE_PRESETS.Custom; f.title = preset.title; f.message = preset.message; f.error = null; app().render(); return; }
     if (change === 'maint-new-property') { const f = us().flow.maintenanceNew; f.propertyId = el.value; const u = st().units.find(function (x) { return x.propertyId === f.propertyId && x.status === 'occupied'; }) || st().units.find(function (x) { return x.propertyId === f.propertyId; }); f.unitId = u ? u.id : ''; f.error = null; app().renderOverlays(false); return; }
   });

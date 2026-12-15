@@ -565,8 +565,33 @@
       ]
     };
 
+    /* ------------------------------------------------------------------ */
+    /* New client onboarding workspace — Acacia Court Apartments           */
+    /* Separate from the Mwangaza portfolio so the seeded analytics stay   */
+    /* stable while a new client is set up.                                */
+    /* ------------------------------------------------------------------ */
+    const onboarding = {
+      currentStep: 1,
+      org: { legalName: 'Acacia Court Apartments', type: 'Client rentals', billingContact: 'Samuel Kariuki', billingEmail: 'accounts@acacia.example', phone: '0700 000 900', kraPin: 'P000000000A', vatRegistered: true, tenure: 'Annual', dataController: 'Acacia Court Apartments', saved: false, savedAt: null },
+      properties: [],
+      units: [],
+      money: {
+        saved: false,
+        routes: {},
+        rules: { dueDay: 5, graceDays: 5, penaltyRate: 5, penaltyCap: 5000, allocation: 'Rent → utilities → penalty', overpayment: 'Tenant credit', proration: 'Daily (30-day month)', approvalThreshold: 25000, managementFee: 0, remindersBefore: 3 }
+      },
+      people: [],
+      import: { step: 0, fileName: null, isSample: false, mapping: null, raw: null, validatedAt: null, resolutions: {}, committed: false, batchId: null, committedAt: null, stats: null, undoAvailable: false },
+      tenants: [],
+      opening: { confirmed: false, cutoverDate: '2026-04-01', firstBillingDate: '2026-04-01', priorSystem: 'Spreadsheet', mode: 'opening_balances', ownerOpening: '0', shadowRun: true, notes: '', confirmedAt: null },
+      invitations: { reviewed: false, holdTenantInvites: true, sent: {}, log: [], lastBatchAt: null },
+      inbox: { messages: [] },
+      goLive: { live: false, liveAt: null, testEmailSentAt: null, preview: null, signedOffBy: null, signedOffAt: null }
+    };
+
     return {
       meta: { org: 'Mwangaza Property Services', demoDate: '2026-03-02', period: 'March 2026', statementPeriod: 'February 2026', vatRate: 0.16, approvalThreshold: 25000 },
+      onboarding: onboarding,
       properties: properties,
       units: units,
       invoices: invoices,

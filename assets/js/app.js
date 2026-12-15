@@ -75,6 +75,7 @@
         else { uiState.flow.caretakerTask = null; uiState.flow.repairDraft = null; }
       }
       if ((route.persona === 'manager' || route.persona === 'owned') && screen === 'notices' && uiState.flow.notice && uiState.flow.notice.delivery) uiState.flow.notice = { unitId: null, type: 'Reminder', delivery: null, error: null };
+      if (route.persona === 'onboarding' && screen === 'inbox') uiState.flow.inbox = null;
     } else {
       uiState.ctx = { persona: null, screen: null, propId: null };
     }
@@ -102,6 +103,9 @@
     else if (key === 'activeAlerts') n = S().alerts.filter(function (a) { return (a.propertyId === 'kilimani' || a.propertyId === 'ruiru') && (a.status === 'active' || a.status === 'open'); }).length;
     else if (key === 'syncPending') n = S().caretakerSync.pending.length;
     else if (key === 'estateApprovals') n = calc.estatePendingApprovals().length;
+    else if (key === 'onbInvites') n = (RW.onb && S().onboarding) ? RW.onb.inviteCounts(S().onboarding).unsent : 0;
+    else if (key === 'onbInbox') n = (S().onboarding && S().onboarding.inbox) ? S().onboarding.inbox.messages.filter(function (m) { return !m.read; }).length : 0;
+    else if (key === 'onbGolive') n = (RW.onb && S().onboarding && !S().onboarding.goLive.live && RW.onb.readiness(S().onboarding).canGoLive) ? 1 : 0;
     return n;
   }
   function navBadgeHtml(key) {
@@ -132,6 +136,7 @@
   }
   function propSelectorHtml() {
     const p = me(); const allowed = calc.propsFor(p.id);
+    if (p.id === 'onboarding') return '<span class="ctx-static" title="Onboarding workspace">' + icon('sparkle', 14) + e((S().onboarding && S().onboarding.org.legalName) || 'New client workspace') + '</span>';
     if (p.id === 'market' || !allowed.length) return '';
     if (allowed.length === 1) return '<span class="ctx-static" title="Property context">' + icon('building', 14) + e(allowed[0].short || allowed[0].name) + '</span>';
     const allLabel = p.id === 'landlord' ? 'All properties (' + allowed.length + ')' : p.id === 'caretaker' ? 'All assigned properties' : 'All client properties';
@@ -163,7 +168,7 @@
   function topbarHtml() {
     const p = me(); const title = RW.screenTitles[uiState.ctx.screen] || 'Workspace';
     const unread = notifsFor(p).some(function (n) { return n.unread; });
-    const crumb = p.isPrivate ? 'Private platform view' : (S().context.propertyId && p.id !== 'tenant' && p.id !== 'owned' && p.id !== 'estate' ? calc.property(S().context.propertyId).name : (p.id === 'tenant' ? 'Kilimani Heights' : p.id === 'owned' ? 'Westlands Court' : p.id === 'estate' ? 'Mwangaza Court Estate' : S().meta.org));
+    const crumb = p.isPrivate ? 'Private platform view' : (p.id === 'onboarding' ? 'Acacia Court Apartments · setup' : (S().context.propertyId && p.id !== 'tenant' && p.id !== 'owned' && p.id !== 'estate' ? calc.property(S().context.propertyId).name : (p.id === 'tenant' ? 'Kilimani Heights' : p.id === 'owned' ? 'Westlands Court' : p.id === 'estate' ? 'Mwangaza Court Estate' : S().meta.org)));
     let drops = '';
     if (uiState.openMenu === 'role') drops += roleMenuHtml();
     if (uiState.openMenu === 'user') drops += userMenuHtml();
@@ -257,6 +262,7 @@
   function modalSpec(m) {
     if (!m) return null;
     if (m.type === 'info') return { title: m.title, subtitle: m.subtitle, body: m.body, footer: m.footer, size: m.size || 'md' };
+    if (m.type === 'invite-preview') return RW.onb.invitePreviewSpec(m.kind, m.id);
     if (m.type === 'reset-demo') return {
       eyebrow: 'Demo controls', title: 'Reset the demo?', subtitle: 'This restores the seeded synthetic portfolio.', size: 'sm',
       body: '<p class="small" style="margin-top:0">Every change you made in this browser — simulated payments, signed lease, uploaded documents, matched payments, meter readings, notices, approvals, budget edits and audit events — will be removed and the original demo state restored.</p><div class="callout warn" style="margin-bottom:0">' + icon('alert', 17) + '<div>This cannot be undone. Nothing outside this browser is affected.</div></div>',
