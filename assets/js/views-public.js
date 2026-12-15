@@ -18,14 +18,13 @@
 
   function header(route) {
     const st = RW.uiState || {};
-    const isHome = route === 'home';
-    const link = function (label, section, href, active) {
-      return '<a href="' + href + '" data-action="home-section" data-section="' + section + '"' + (active ? ' class="active"' : '') + '>' + label + '</a>';
+    const navLink = function (label, href, active) {
+      return '<a href="' + href + '"' + (active ? ' class="active"' : '') + '>' + label + '</a>';
     };
     const mobileOpen = st.openMenu === 'publicNav';
     return '<header class="site-header"><div class="container header-inner">' + brand('#/') +
       '<nav class="site-nav" aria-label="Primary">' +
-      link('Why RentWyse', 'why', '#/', false) + link('Roles', 'roles', '#/roles', route === 'roles') + link('Pricing', 'pricing', '#/pricing', route === 'pricing') + link('Trust & data', 'trust', '#/trust', route === 'trust') +
+      '<a href="#/" data-action="home-section" data-section="why">Why RentWyse</a>' + navLink('Roles', '#/roles', route === 'roles') + navLink('Pricing', '#/pricing', route === 'pricing') + navLink('Trust & data', '#/trust', route === 'trust') +
       '</nav>' +
       '<div class="header-actions"><a class="btn ghost sm" href="#/walkthrough">Request a walkthrough</a><a class="btn gold sm" href="#/roles">Choose a role ' + RW.icon('right', 14) + '</a>' +
       '<button class="icon-btn on-dark public-nav-toggle" type="button" data-action="toggle-public-nav" aria-expanded="' + (mobileOpen ? 'true' : 'false') + '" aria-controls="public-mobile-nav" aria-label="Toggle navigation">' + RW.icon(mobileOpen ? 'x' : 'menu', 20) + '</button></div>' +
