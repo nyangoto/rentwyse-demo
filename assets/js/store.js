@@ -14,6 +14,11 @@
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       if (!parsed || !parsed.meta || !parsed.properties) return null;
+      // Migration for browsers that saved demo state before onboarding existed.
+      if (!parsed.onboarding || !parsed.onboarding.org) {
+        parsed.onboarding = RW.buildSeed().onboarding;
+        try { window.localStorage.setItem(KEY, JSON.stringify(parsed)); } catch (e2) {}
+      }
       return parsed;
     } catch (e) { storageOk = false; return null; }
   }
